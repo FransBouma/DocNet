@@ -81,6 +81,8 @@ namespace Docnet
 			set { this.Value = value as T; }
 		}
 
+		public bool IsAlwaysExpanded { get; set; }
+
 		public NavigationLevel ParentContainer { get; set; }
 		#endregion
 	}

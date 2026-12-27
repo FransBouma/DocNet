@@ -47,57 +47,78 @@ namespace Docnet
 
 		public void Load(JObject dataFromFile)
 		{
-			foreach (KeyValuePair<string, JToken> child in dataFromFile)
+			bool alwaysExpanded = false;
+			foreach(KeyValuePair<string, JToken> child in dataFromFile)
 			{
-				INavigationElement toAdd;
-				if (child.Value.Type == JTokenType.String)
+				INavigationElement toAdd = null;
+				switch(child.Value.Type)
 				{
-					var nameToUse = child.Key;
-
-					var isIndexElement = child.Key == "__index";
-					if (isIndexElement)
-					{
-						nameToUse = this.Name;
-					}
-
-					var childValue = child.Value.ToObject<string>();
-					if (childValue.EndsWith("**"))
-					{
-						var path = childValue.Replace("**", string.Empty)
-											 .Replace('\\', Path.DirectorySeparatorChar)
-											 .Replace('/', Path.DirectorySeparatorChar);
-
-						if (!Path.IsPathRooted(path))
+					case JTokenType.String:
 						{
-							path = Path.Combine(_rootDirectory, path);
+							var nameToUse = child.Key;
+							var isIndexElement = child.Key == "__index";
+							if (isIndexElement)
+							{
+								nameToUse = this.Name;
+							}
+
+							var childValue = child.Value.ToObject<string>();
+							if (childValue.EndsWith("**"))
+							{
+								var path = childValue.Replace("**", string.Empty)
+													 .Replace('\\', Path.DirectorySeparatorChar)
+													 .Replace('/', Path.DirectorySeparatorChar);
+
+								if (!Path.IsPathRooted(path))
+								{
+									path = Path.Combine(_rootDirectory, path);
+								}
+
+								toAdd = CreateGeneratedLevel(path);
+								toAdd.Name = nameToUse;
+							}
+							else
+							{
+								toAdd = new SimpleNavigationElement
+										{
+											Name = nameToUse,
+											Value = childValue,
+											IsIndexElement = isIndexElement
+										};
+							}
+
+							break;
 						}
-
-						toAdd = CreateGeneratedLevel(path);
-						toAdd.Name = nameToUse;
-					}
-					else
-					{
-						toAdd = new SimpleNavigationElement
+					case JTokenType.Boolean:
 						{
-							Name = nameToUse,
-							Value = childValue,
-							IsIndexElement = isIndexElement
-						};
-					}
+							var isAlwaysExpandedFlag = child.Key == "__alwaysExpanded";
+							if(isAlwaysExpandedFlag)
+							{
+								alwaysExpanded = child.Value.ToObject<bool>();
+								continue;
+							}
+						}
+						break;
+					default:
+						{
+							var subLevel = new NavigationLevel(_rootDirectory)
+										   {
+											   Name = child.Key,
+											   IsRoot = false
+										   };
+							subLevel.Load((JObject)child.Value);
+							toAdd = subLevel;
+							break;
+						}
 				}
-				else
+				if(toAdd != null)
 				{
-					var subLevel = new NavigationLevel(_rootDirectory)
-					{
-						Name = child.Key,
-						IsRoot = false
-					};
-					subLevel.Load((JObject)child.Value);
-					toAdd = subLevel;
+					toAdd.ParentContainer = this;
+					this.Value.Add(toAdd);
 				}
-				toAdd.ParentContainer = this;
-				this.Value.Add(toAdd);
 			}
+
+			this.IsAlwaysExpanded = alwaysExpanded;
 		}
 
 
@@ -152,7 +173,7 @@ namespace Docnet
 			{
 				fragments.Add("<li class=\"tocentry\">");
 			}
-			if (navigatedPath.Contains(this))
+			if (navigatedPath.Contains(this) || this.IsAlwaysExpanded)
 			{
 				// we're expanded. If we're not root and on the top of the navigated path stack, our index page is the page we're currently generating the ToC for, so 
 				// we have to mark the entry as 'current'
