@@ -187,3 +187,8 @@ FakesAssemblies/
 .idea/
 *.iml
 *.zip
+src/MarkdownDeep/.vs/MarkdownDeep.csproj.dtbcache.json
+/.vs
+/src/DocNet/.vs
+/src/MarkdownDeepTests/.vs
+/src/Projbook.Extension/.vs
